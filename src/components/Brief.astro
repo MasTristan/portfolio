@@ -1,0 +1,102 @@
+---
+import { content } from '../data/content.js';
+import Words from './Words.astro';
+import { profile } from '../data/profile.js';
+const { lang, topic = 'reporting' } = Astro.props;
+const b = content[lang].brief;
+const config = { email: profile.email, topics: b.topics, mail: b.mail, copied: b.copied, copyFailed: b.copyFailed };
+---
+
+<section class="brief" id="brief" data-scene="5" data-tone="light" aria-labelledby="brief-title">
+  <div class="wrap">
+    <div class="brief-head">
+      <h2 id="brief-title"><Words text={b.title} /></h2>
+      <p class="lead">{b.lead}</p>
+    </div>
+    <div class="brief-grid">
+      <form data-brief={JSON.stringify(config)}>
+        <fieldset class="chips">
+          <legend>{b.topic}</legend>
+          {Object.entries(b.topics).map(([key, text]) => (
+            <label><input type="radio" name="topic" value={key} checked={key === topic} /><span>{text}</span></label>
+          ))}
+        </fieldset>
+        <label class="field">{b.situation}
+          <textarea name="situation" rows="4" maxlength="900" aria-describedby="situation-hint"></textarea>
+        </label>
+        <p class="hint" id="situation-hint">{b.situationHint}</p>
+        <div class="pair">
+          <label class="field">{b.when}
+            <select name="when">{b.whens.map((w) => <option>{w}</option>)}</select>
+          </label>
+          <label class="field">{b.who}
+            <input name="who" type="text" maxlength="120" autocomplete="organization" />
+          </label>
+        </div>
+      </form>
+      <div class="letter">
+        <p class="letter-head"><span>{b.to}</span> <a href={`mailto:${profile.email}`}>{profile.email}</a></p>
+        <p class="letter-head"><span>{b.subject}</span> <b data-subject>{b.topics[topic]}</b></p>
+        <pre data-body tabindex="0" aria-label={b.preview}></pre>
+        <button type="button" class="text-button" data-detach hidden>{b.remove}</button>
+        <div class="actions">
+          <a class="button light" data-send href={`mailto:${profile.email}`}>{b.send}</a>
+          <button type="button" class="text-button" data-copy>{b.copy}</button>
+        </div>
+        <p class="status" role="status" data-status></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-brief]')!;
+  const { email, topics, mail, copied, copyFailed } = JSON.parse(form.dataset.brief!);
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(`.letter ${s}`)!;
+  const [subject, body, send, status, detach] = ['[data-subject]', '[data-body]', '[data-send]', '[data-status]', '[data-detach]'].map((s) => $(s));
+  const colon = document.documentElement.lang === 'en' ? ': ' : '\u00a0: ';
+  let attached = '';
+
+  // Sans outil de mesure, la page d'origine est écrite dans le message, visible par son auteur.
+  const compose = () => {
+    const d = new FormData(form);
+    const who = String(d.get('who')).trim();
+    const topic = topics[String(d.get('topic'))];
+    return {
+      subject: who ? `${topic}, ${who}` : topic,
+      body: [
+        mail.hello, '', String(d.get('situation')).trim() || mail.empty, ...(attached ? ['', attached] : []), '',
+        mail.topic + colon + topic, mail.when + colon + d.get('when'), mail.page + colon + location.pathname, '',
+        mail.bye, who || mail.nobody,
+      ].join('\n'),
+    };
+  };
+  const update = () => {
+    const m = compose();
+    subject.textContent = m.subject;
+    body.textContent = m.body;
+    detach.hidden = !attached;
+    status.textContent = '';
+    (send as HTMLAnchorElement).href = `mailto:${email}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body.replace(/\n/g, '\r\n'))}`;
+  };
+
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  detach.addEventListener('click', () => { attached = ''; update(); (form.elements.namedItem('situation') as HTMLElement).focus(); });
+  $('[data-copy]').addEventListener('click', async () => {
+    try {
+      const m = compose();
+      await navigator.clipboard.writeText(`${email}\n${m.subject}\n\n${m.body}`);
+      status.textContent = copied;
+    } catch { status.textContent = copyFailed; }
+  });
+  window.addEventListener('brief:attach', (e) => {
+    const { topic, text } = (e as CustomEvent).detail;
+    attached = text;
+    (form.elements.namedItem('topic') as RadioNodeList).value = topic;
+    update();
+    document.getElementById('brief')!.scrollIntoView();
+    (form.elements.namedItem('situation') as HTMLElement).focus({ preventScroll: true });
+  });
+  update();
+</script>

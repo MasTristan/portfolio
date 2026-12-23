@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import Words from '../components/Words.astro';
+import { content } from '../data/content.js';
+const { lang } = Astro.props;
+const d = content[lang].diagnostic;
+---
+
+<Base lang={lang} id="diagnostic" topic="margin">
+  <div class="page-head" data-scene="2" data-tone="light"><div class="wrap">
+    <h1><Words text={d.title} /></h1>
+    <p class="lead">{d.lead}</p>
+  </div></div>
+  <div class="day"><div class="wrap tool">
+    <div class="intake" data-intake>
+      <div class="drop" data-drop>
+        <p class="drop-title">{d.drop}</p>
+        <div class="actions">
+          <label class="button">{d.choose}<input class="sr" type="file" accept=".xlsx,.csv,.txt,.tsv" data-file /></label>
+          <button type="button" class="text-button" data-example>{d.example}</button>
+        </div>
+        <p class="muted">{d.privacy}</p>
+      </div>
+      <form class="paste" data-paste>
+        <label class="field">{d.paste}<textarea rows="6" name="cells" spellcheck="false" wrap="off"></textarea></label>
+        <button class="button outline">{d.run}</button>
+      </form>
+    </div>
+    <p class="error" role="alert" data-error></p>
+    <div data-result tabindex="-1"></div>
+  </div></div>
+</Base>
+<script>
+  import '../lib/diagnostic-ui.js';
+</script>

@@ -1,0 +1,41 @@
+---
+// Outil personnel, non référencé : prépare le lien à joindre à une candidature ou à un message.
+import Base from '../layouts/Base.astro';
+import { href } from '../data/routes.js';
+const bases = Object.fromEntries(['fr', 'en'].map((l) => [l, new URL(href('background', l), Astro.site).href]));
+---
+
+<Base lang="fr" title="Lien personnalisé" description="Prépare un lien vers la page parcours." noindex brief={false}>
+  <div class="page-head low" data-scene="4" data-tone="dark"><div class="wrap"><h1>Lien personnalisé</h1><p class="lead">Un lien par destinataire : la page parcours affiche son nom et classe les preuves selon le poste.</p></div></div>
+  <div class="day"><div class="wrap tool">
+    <form class="link-form" data-link={JSON.stringify(bases)}>
+      <label class="field">Entreprise<input name="pour" maxlength="60" /></label>
+      <label class="field">Poste ou sujet<input name="poste" maxlength="60" /></label>
+      <label class="field">Preuves à mettre en tête<select name="axe"><option value="bi">BI et marge</option><option value="data">Données et modèles</option><option value="risque">Risque et réglementaire</option><option value="produit">Besoin et produit</option></select></label>
+      <label class="field">Langue<select name="lang"><option value="fr">Français</option><option value="en">Anglais</option></select></label>
+      <label class="field wide">Lien<input name="out" readonly /></label>
+      <div class="actions"><button class="button">Copier le lien</button><a class="link" data-open href={bases.fr}>Ouvrir</a><span role="status" data-status></span></div>
+    </form>
+  </div></div>
+</Base>
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-link]')!;
+  const bases = JSON.parse(form.dataset.link!);
+  const out = form.elements.namedItem('out') as HTMLInputElement;
+  const status = form.querySelector('[data-status]')!;
+  const update = () => {
+    const d = new FormData(form);
+    const p = new URLSearchParams();
+    for (const k of ['pour', 'poste', 'axe']) if (String(d.get(k)).trim()) p.set(k, String(d.get(k)).trim());
+    out.value = `${bases[String(d.get('lang'))]}#${p}`;
+    form.querySelector<HTMLAnchorElement>('[data-open]')!.href = out.value;
+    status.textContent = '';
+  };
+  form.addEventListener('input', update);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await navigator.clipboard.writeText(out.value); status.textContent = 'Lien copié'; }
+    catch { out.select(); status.textContent = 'Copie impossible : le lien est sélectionné'; }
+  });
+  update();
+</script>

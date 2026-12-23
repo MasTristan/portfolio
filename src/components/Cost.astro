@@ -1,0 +1,48 @@
+---
+import { content } from '../data/content.js';
+import { euros } from '../lib/format.js';
+import { yearlyCost } from '../lib/reporting-cost.js';
+const { lang } = Astro.props;
+const c = content[lang];
+const t = c.cost;
+const start = { people: 2, hours: 12, rate: 45 };
+const names = Object.keys(start);
+---
+
+<section class="cost" aria-labelledby="cost-title">
+  <form class="wrap" data-cost={JSON.stringify({ locale: c.locale, invalid: t.invalid })}>
+    <h2 id="cost-title">{t.title}</h2>
+    <p class="sentence">
+      {names.map((n, i) => <>{t.parts[i]}<input type="number" name={n} value={start[n]} min="0" step="any" inputmode="decimal" aria-label={t.labels[i]} /></>)}{t.parts[3]}
+    </p>
+    <p class="total"><output data-total>{euros(c.locale)(yearlyCost(start))}</output> <span>{t.result}</span></p>
+    <p class="note">{t.note}</p>
+    <button type="submit" class="button">{t.use}</button>
+  </form>
+</section>
+
+<script>
+  import { yearlyCost } from '../lib/reporting-cost.js';
+  import { euros } from '../lib/format.js';
+  import { attachToBrief, loadContent } from '../lib/client.js';
+
+  const form = document.querySelector<HTMLFormElement>('[data-cost]')!;
+  const { locale, invalid } = JSON.parse(form.dataset.cost!);
+  const total = form.querySelector<HTMLElement>('[data-total]')!;
+  const read = () => {
+    const d = Object.fromEntries(new FormData(form)) as Record<'people' | 'hours' | 'rate', string>;
+    return { d, cost: Object.values(d).includes('') ? null : yearlyCost(d as any) };
+  };
+  form.addEventListener('input', () => {
+    const { cost } = read();
+    total.textContent = cost === null ? invalid : euros(locale)(cost);
+    total.classList.toggle('invalid', cost === null);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { d, cost } = read();
+    if (cost === null) return;
+    const c = await loadContent();
+    attachToBrief('reporting', c.cost.summary(d.people, d.hours, d.rate, euros(locale)(cost)));
+  });
+</script>

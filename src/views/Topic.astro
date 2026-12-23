@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import Words from '../components/Words.astro';
+import { content } from '../data/content.js';
+import { href } from '../data/routes.js';
+const { lang, id } = Astro.props;
+const c = content[lang];
+const t = c.topicDetails[id];
+const p = c.topicPage;
+const proof = c.topics[id];
+---
+
+<Base lang={lang} id={id} topic={id}>
+  <div class="page-head" data-scene={{ reporting: 1, margin: 2, forecast: 3 }[id]} data-tone={id === 'forecast' ? 'dark' : 'light'}><div class="wrap">
+    <h1><Words text={t.title} /></h1>
+    <p class="lead">{t.lead}</p>
+  </div></div>
+  <div class="day"><div class="wrap topic-page">
+    <section>
+      <h2>{p.signs}</h2>
+      <ul class="bands">{t.signs.map((s) => <li>{s}</li>)}</ul>
+    </section>
+    <section class="split">
+      <div><h2>{p.builds}</h2><ul class="plain">{t.builds.map((s) => <li>{s}</li>)}</ul></div>
+      <div><h2>{p.needs}</h2><ul class="plain">{t.needs.map((s) => <li>{s}</li>)}</ul></div>
+    </section>
+    <section class="evidence">
+      <h2>{p.proof}</h2>
+      <p class="evidence-line"><strong>{proof.figure}</strong> {proof.proof}</p>
+      <p>{t.story}</p>
+      <p class="muted">{p.context}</p>
+    </section>
+    <section>
+      <h2>{p.questions}</h2>
+      <dl class="questions">{t.questions.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
+      <a class="link" href={href('diagnostic', lang)}>{p.try}</a>
+    </section>
+  </div></div>
+</Base>

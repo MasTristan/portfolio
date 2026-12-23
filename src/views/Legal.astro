@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { content } from '../data/content.js';
+const { lang } = Astro.props;
+const l = content[lang].legal;
+---
+
+<Base lang={lang} id="legal" brief={false}>
+  <div class="page-head low" data-scene="4" data-tone="dark"><div class="wrap"><h1>{l.title}</h1></div></div>
+  <div class="day"><div class="wrap legal"><dl class="questions">{l.blocks.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div></div>
+</Base>

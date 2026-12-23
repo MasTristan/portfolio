@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import { content } from '../data/content.js';
+import { asset } from '../data/routes.js';
+const { lang } = Astro.props;
+const c = content[lang];
+const b = c.background;
+const cv = (l) => asset(`cv/CV_Tristan_Mas_${l.toUpperCase()}.pdf`);
+---
+
+<Base lang={lang} id="background" topic="role">
+  <div class="page-head" data-scene="1" data-tone="light"><div class="wrap">
+    <h1 data-greeting>{b.title}</h1>
+    <p class="lead" data-greeting-lead>{b.lead}</p>
+    <div class="actions">
+      <a class="button" href={cv(lang)} download>{b.download}</a>
+      <a class="link" href={cv(lang === 'fr' ? 'en' : 'fr')} download>{b.downloadOther}</a>
+    </div>
+  </div></div>
+  <div class="day"><div class="wrap background">
+    <section>
+      <h2>{b.proofsTitle}</h2>
+      <ul class="proofs" data-proofs>
+        {c.proofs.map((p) => <li data-axis={p.axis}><h3>{p.title}</h3><p>{p.text}</p><p class="muted">{p.where}</p></li>)}
+      </ul>
+    </section>
+    <section class="match">
+      <h2>{b.match.title}</h2>
+      <p>{b.match.lead}</p>
+      <form data-match>
+        <label class="field">{b.match.label}<textarea name="text" rows="7" maxlength="20000"></textarea></label>
+        <div class="actions"><button class="button">{b.match.run}</button><button type="button" class="text-button" data-match-example>{b.match.example}</button></div>
+      </form>
+      <div data-match-result role="status"></div>
+    </section>
+    <section>
+      <h2>{b.experienceTitle}</h2>
+      {c.experience.map((e) => (
+        <article class="job">
+          <div><p class="job-when">{e.period}</p><p class="muted">{e.place}</p></div>
+          <div><h3>{e.role}</h3><p class="job-company">{e.company}</p><ul class="plain">{e.points.map((p) => <li>{p}</li>)}</ul></div>
+        </article>
+      ))}
+    </section>
+    <section class="split">
+      <div><h2>{b.educationTitle}</h2><dl class="pairs">{b.education.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
+      <div><h2>{b.skillsTitle}</h2><dl class="pairs">{c.skills.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
+    </section>
+  </div></div>
+</Base>
+<script>
+  import { h, loadContent } from '../lib/client.js';
+  import { matchBrief } from '../lib/match.js';
+
+  const form = document.querySelector<HTMLFormElement>('[data-match]')!;
+  const out = document.querySelector<HTMLElement>('[data-match-result]')!;
+  const c: any = await loadContent();
+  const b = c.background;
+
+  const compare = () => {
+    const r = matchBrief(new FormData(form).get('text'));
+    if (!r.covered.length && !r.declared.length && !r.gaps.length) return out.replaceChildren(h('p', { class: 'notice' }, b.match.none));
+    const pairs = (list: string[][]) => h('dl', { class: 'pairs' }, ...list.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+    out.replaceChildren(
+      h('p', { class: 'match-count' }, b.match.count(r.covered.length, r.declared.length, r.gaps.length)),
+      ...(r.covered.length ? [h('h3', {}, b.match.yes), pairs(r.covered.map((id: string) => c.evidence[id]))] : []),
+      ...(r.declared.length ? [h('h3', {}, b.match.declared), pairs(r.declared.map((id: string) => c.evidence[id]))] : []),
+      ...(r.gaps.length ? [h('h3', {}, b.match.no), h('p', { class: 'gaps' }, r.gaps.join(', ')), h('p', { class: 'muted' }, b.match.noText)] : []),
+      ...(r.years ? [h('h3', {}, b.match.years), h('p', {}, b.match.yearsText)] : []),
+    );
+  };
+  form.addEventListener('submit', (e) => { e.preventDefault(); compare(); });
+  document.querySelector('[data-match-example]')!.addEventListener('click', () => {
+    (form.elements.namedItem('text') as HTMLTextAreaElement).value = b.match.exampleText;
+    compare();
+  });
+
+  // Lien personnalisé : #pour=Entreprise&poste=Intitulé&axe=bi. Le fragment n'est jamais transmis au serveur.
+  const list = document.querySelector('[data-proofs]')!;
+  const original = [...list.children] as HTMLElement[];
+  const title = document.querySelector('[data-greeting]')!;
+  const lead = document.querySelector('[data-greeting-lead]')!;
+  const personalise = () => {
+    const p = new URLSearchParams(location.hash.slice(1));
+    const read = (k: string) => (p.get(k) ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const [co, role, axis] = ['pour', 'poste', 'axe'].map(read);
+    const first = (el: HTMLElement) => el.dataset.axis === axis;
+    list.replaceChildren(...original.filter(first), ...original.filter((x) => !first(x)));
+    title.textContent = co || role ? b.greeting(co, role) : b.title;
+    lead.textContent = original.some(first) && (co || role) ? `${b.lead} ${b.greetingText}` : b.lead;
+  };
+  personalise();
+  window.addEventListener('hashchange', personalise);
+  document.documentElement.dataset.ready = 'background';
+</script>

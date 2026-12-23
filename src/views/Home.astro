@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import Scrub from '../components/Scrub.astro';
+import Cost from '../components/Cost.astro';
+import Words from '../components/Words.astro';
+import Art from '../components/Art.astro';
+import { content } from '../data/content.js';
+import { href } from '../data/routes.js';
+const { lang } = Astro.props;
+const c = content[lang];
+const fr = lang === 'fr';
+---
+
+<Base lang={lang} id="home">
+  <section class="hero" data-scene="0" data-tone="light">
+    <div class="wrap">
+      <h1><Words text={c.hero.title} /></h1>
+      <div class="hero-foot">
+        <p>{c.hero.lead}</p>
+        <div class="actions">
+          <a class="button" href={href('diagnostic', lang)}>{c.hero.try}</a>
+          <a class="button ghost" href="#brief">{c.hero.brief}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id={fr ? 'sujets' : 'topics'} aria-labelledby="topics-title">
+    <h2 class="sr" id="topics-title">{c.topicsTitle}</h2>
+    <p class="sr">{c.topicsLead}</p>
+    {Object.entries(c.topics).map(([id, t], i) => (
+      <article class="chapter" data-scene={i + 1} data-tone={i === 2 ? 'dark' : 'light'}>
+        <div class="chapter-hold"><div class="wrap"><div class="chapter-text">
+          <h3>{t.quote}</h3>
+          <p>{t.does}</p>
+          <p class="proof"><strong>{t.figure}</strong><span>{t.proof}, Lennox EMEA</span></p>
+          <a class="button ghost" href={href(id, lang)}>{t.name}</a>
+        </div></div></div>
+      </article>
+    ))}
+  </section>
+
+  <div class="day">
+    <section class="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <h2 id="demo-title"><Words text={c.hero.demoTitle} /></h2>
+        <Scrub lang={lang} />
+      </div>
+    </section>
+
+    <Cost lang={lang} />
+
+    <section class="method" aria-labelledby="method-title">
+      <div class="wrap">
+        <h2 id="method-title"><Words text={c.method.title} /></h2>
+        <ol class="steps">{c.method.steps.map(([name, text], i) => <li style={`--n:${i}`}><h3>{name}</h3><p>{text}</p></li>)}</ol>
+      </div>
+    </section>
+
+    <section class="projects" id={fr ? 'projets' : 'projects'} aria-labelledby="projects-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="projects-title"><Words text={c.projects.title} /></h2>
+          <p>{c.projects.lead}</p>
+        </div>
+        {['basel', 'scoring'].map((id) => (
+          <article class="panel">
+            <div class="panel-text">
+              <h3><a href={href(id, lang)}>{c.projects[id][0]}</a></h3>
+              <p>{c.projects[id][1]}</p>
+              <dl>{c[id].figures.slice(0, 2).map(([n, l]) => <div><dt>{l}</dt><dd>{n}</dd></div>)}</dl>
+            </div>
+            <Art id={id} label={c.projects[id][0]} />
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <div class="wrap">
+        <h2 id="about-title"><Words text={c.about.title} /></h2>
+        <div>{c.about.text.map((p) => <p>{p}</p>)}<a class="button outline" href={href('background', lang)}>{c.about.link}</a></div>
+      </div>
+    </section>
+  </div>
+</Base>

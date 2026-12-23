@@ -1,0 +1,54 @@
+---
+import ProjectPage from '../components/ProjectPage.astro';
+import { content } from '../data/content.js';
+import { baselSegments } from '../data/profile.js';
+import { euros, percent } from '../lib/format.js';
+const { lang } = Astro.props;
+const c = content[lang];
+const p = c.basel;
+const max = Math.max(...baselSegments.map((s) => s.ead));
+const num = new Intl.NumberFormat(c.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const int = new Intl.NumberFormat(c.locale);
+const pct = percent(c.locale);
+const eur = euros(c.locale);
+---
+
+<ProjectPage lang={lang} id="basel">
+  <section>
+    <h2>{p.chartTitle}</h2>
+    <p class="key"><i class="swatch"></i>{p.ead}<i class="swatch alt"></i>{p.rwa}</p>
+    <table class="segments">
+      <thead><tr><th scope="col">{p.cols[0]}</th><th scope="col" class="num">{p.cols[1]}</th><th scope="col" class="num">{p.cols[2]}</th><th scope="col">{p.ead}, {p.rwa.toLowerCase()}</th></tr></thead>
+      <tbody>
+        {baselSegments.map((s) => (
+          <tr>
+            <th scope="row">{p.segments[s.id]}</th><td class="num">{int.format(s.contracts)}</td><td class="num">{pct(s.weight)}</td>
+            <td>{[['', s.ead], ['alt', s.rwa]].map(([k, v]) => <span class="hbar"><i class={k} style={`--w:${v / max}`}></i>{num.format(v)}</span>)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="muted">{p.chartNote}</p>
+  </section>
+  <section>
+    <h2>{p.calcTitle}</h2>
+    <form class="calc" data-calc>
+      <label class="field">{p.calc.segment}<select name="weight">{baselSegments.map((s) => <option value={s.weight}>{p.segments[s.id]}, {pct(s.weight)}</option>)}</select></label>
+      <label class="field">{p.calc.ead}<input type="number" name="ead" min="0" step="1000" value="250000" /></label>
+      <p class="calc-out"><span>{p.calc.result}</span><output data-out>{p.calc.formula(eur(250000), pct(1), eur(20000))}</output></p>
+    </form>
+  </section>
+</ProjectPage>
+<script>
+  import { loadContent } from '../lib/client.js';
+  import { euros, percent } from '../lib/format.js';
+  const form = document.querySelector<HTMLFormElement>('[data-calc]')!;
+  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('input', async () => {
+    const c: any = await loadContent();
+    const d = new FormData(form);
+    const [w, ead] = [Number(d.get('weight')), Math.max(0, Number(d.get('ead')))];
+    const eur = euros(c.locale);
+    form.querySelector('[data-out]')!.textContent = c.basel.calc.formula(eur(ead), percent(c.locale)(w), eur(ead * w * 0.08));
+  });
+</script>

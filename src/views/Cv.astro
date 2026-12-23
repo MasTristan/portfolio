@@ -1,0 +1,42 @@
+---
+// Source unique des CV : cette page est imprimée en PDF par "npm run assets".
+import '@fontsource-variable/funnel-display';
+import '@fontsource-variable/funnel-sans';
+import '../styles/cv.css';
+import { content } from '../data/content.js';
+import { profile } from '../data/profile.js';
+const { lang } = Astro.props;
+const c = content[lang];
+const site = `mastristan.github.io/portfolio${lang === 'en' ? '/en' : ''}/`;
+const bare = (u) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{c.meta.cv[0]}</title><meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div><h1>{profile.name}</h1><p class="role">{c.cv.title}</p></div>
+        <address>
+          <span>{c.cv.place}</span><a href={`mailto:${profile.email}`}>{profile.email}</a>
+          <a href={profile.linkedin}>{bare(profile.linkedin)}</a><a href={`https://${site}`}>{bare(`https://${site}`)}</a>
+        </address>
+      </header>
+      <p class="summary">{c.cv.summary}</p>
+      <h2>{c.background.experienceTitle}</h2>
+      {c.experience.map((e) => (
+        <section><div class="line"><h3>{e.role}</h3><span>{e.period}</span></div><p class="company">{e.company}, {e.place}</p><ul>{e.points.map((p) => <li>{p}</li>)}</ul></section>
+      ))}
+      <h2>{c.cv.projects}</h2>
+      {['basel', 'scoring'].map((id) => <section><div class="line"><h3>{c.projects[id][0]}</h3><a href={profile[`${id}Repo`]}>{bare(profile[`${id}Repo`])}</a></div><p>{c.projects[id][1]}</p></section>)}
+      <div class="cols">
+        <div><h2>{c.background.educationTitle}</h2>{c.background.education.map(([k, v]) => <p><b>{k}</b><br />{v}</p>)}</div>
+        <div><h2>{c.background.skillsTitle}</h2><dl>{c.skills.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl></div>
+      </div>
+    </main>
+  </body>
+</html>

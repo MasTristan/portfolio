@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import { href } from '../data/routes.js';
+---
+
+<Base lang="fr" title="Page introuvable" description="Cette page n'existe pas." noindex brief={false}>
+  <div class="page-head full" data-scene="0" data-tone="light"><div class="wrap">
+    <h1>Cette page n’existe pas</h1>
+    <p class="lead">L’adresse a peut-être changé avec la refonte du site.</p>
+    <div class="actions"><a class="button" href={href('home', 'fr')}>Revenir à l’accueil</a><a class="link" href={href('home', 'en')} lang="en">English home page</a></div>
+  </div></div>
+</Base>

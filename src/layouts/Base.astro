@@ -1,0 +1,109 @@
+---
+import '@fontsource-variable/funnel-display';
+import '@fontsource-variable/funnel-sans';
+import '@fontsource/spline-sans-mono/latin-400.css';
+import display from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
+import sans from '@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url';
+import { demoMargins } from '../data/demo.js';
+import '../styles/global.css';
+import { content } from '../data/content.js';
+import { asset, href } from '../data/routes.js';
+import { profile } from '../data/profile.js';
+import Brief from '../components/Brief.astro';
+
+const { lang, id, title, description, noindex = false, brief = true, topic } = Astro.props;
+const c = content[lang];
+const other = lang === 'fr' ? 'en' : 'fr';
+const [metaTitle, metaDescription] = id ? c.meta[id] : [title, description];
+const absolute = (path) => new URL(path, Astro.site).href;
+const home = href('home', lang);
+const links = [
+  [href('diagnostic', lang), c.nav.diagnostic, id === 'diagnostic'],
+  [`${home}#${lang === 'fr' ? 'sujets' : 'topics'}`, c.nav.topics, ['reporting', 'margin', 'forecast'].includes(id)],
+  [`${home}#${lang === 'fr' ? 'projets' : 'projects'}`, c.nav.projects, ['basel', 'scoring'].includes(id)],
+  [href('background', lang), c.nav.background, id === 'background'],
+];
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  jobTitle: 'Data & Business Analyst',
+  url: absolute(href('home', 'fr')),
+  address: { '@type': 'PostalAddress', addressLocality: 'Bordeaux', addressCountry: 'FR' },
+  knowsAbout: ['Power BI', 'SQL', 'Python', 'Oracle PL/SQL', ...Object.values(c.topics).map((t) => t.name)],
+  sameAs: [profile.linkedin, profile.github],
+};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{metaTitle}</title>
+    <meta name="description" content={metaDescription} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#03101a" />
+    {[display, sans].map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin />)}
+    <link rel="icon" href={asset('favicon.svg')} type="image/svg+xml" />
+    {id && (
+      <>
+        <link rel="canonical" href={absolute(href(id, lang))} />
+        <link rel="alternate" hreflang="fr" href={absolute(href(id, 'fr'))} />
+        <link rel="alternate" hreflang="en" href={absolute(href(id, 'en'))} />
+        <link rel="alternate" hreflang="x-default" href={absolute(href(id, 'fr'))} />
+        <meta property="og:url" content={absolute(href(id, lang))} />
+      </>
+    )}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={metaTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:locale" content={c.ogLocale} />
+    <meta property="og:image" content={absolute(asset(`og-${lang}.jpg`))} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={c.hero.title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(person)} />
+  </head>
+  <body>
+    <canvas class="stage" aria-hidden="true" data-values={JSON.stringify(demoMargins)}></canvas>
+    <a class="skip" href="#main">{c.nav.skip}</a>
+    <header class="site-header">
+      <div class="topbar">
+        <a class="name" href={home}>Tristan Mas</a>
+        <nav class="nav-wide" aria-label={c.nav.menu}>
+          {links.map(([url, text, on]) => <a href={url} aria-current={on ? 'page' : undefined}>{text}</a>)}
+        </nav>
+        {id && <a class="lang" href={href(id, other)} hreflang={other} lang={other} aria-label={c.nav.other}>{c.nav.otherShort}</a>}
+        {brief && <a class="button small" href="#brief"><span class="long">{c.nav.brief}</span><span class="short">{c.nav.briefShort}</span></a>}
+        <details class="nav-narrow">
+          <summary>{c.nav.menu}</summary>
+          <nav aria-label={c.nav.menu}>
+            {links.map(([url, text, on]) => <a href={url} aria-current={on ? 'page' : undefined}>{text}</a>)}
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    {brief && <Brief lang={lang} topic={topic} />}
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>Tristan Mas, Bordeaux</span>
+        <a href={profile.linkedin}>LinkedIn</a>
+        <a href={profile.github}>GitHub</a>
+        <a href={`${profile.github}/portfolio`}>{c.footer.source}</a>
+        <a href={href('legal', lang)}>{c.footer.legal}</a>
+      </div>
+    </footer>
+    <script>
+      // Le menu mobile est un <details> natif : on le referme après un clic ou Échap.
+      import '../scene/stage.js';
+      const menu = document.querySelector<HTMLDetailsElement>('.nav-narrow');
+      menu?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) menu.open = false; });
+      menu?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { menu.open = false; menu.querySelector('summary')?.focus(); }
+      });
+    </script>
+  </body>
+</html>

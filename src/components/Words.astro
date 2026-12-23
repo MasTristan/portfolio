@@ -1,0 +1,6 @@
+---
+// Titre découpé mot à mot pour l'apparition. Les espaces restent du texte : lecture et copie intactes.
+const { text } = Astro.props;
+const words = text.split(' ');
+---
+{words.map((w, i) => <Fragment><span class="word"><span style={`--i:${i}`}>{w}</span></span>{i < words.length - 1 && ' '}</Fragment>)}

@@ -1,0 +1,20 @@
+---
+import { routes } from '../data/routes.js';
+import Home from '../views/Home.astro';
+import Diagnostic from '../views/Diagnostic.astro';
+import Background from '../views/Background.astro';
+import Topic from '../views/Topic.astro';
+import Basel from '../views/Basel.astro';
+import Scoring from '../views/Scoring.astro';
+import Legal from '../views/Legal.astro';
+
+export const getStaticPaths = () =>
+  Object.entries(routes).flatMap(([id, paths]) =>
+    Object.entries(paths).map(([lang, path]) => ({ params: { path: path || undefined }, props: { id, lang } })));
+
+const views = { home: Home, diagnostic: Diagnostic, background: Background, reporting: Topic, margin: Topic, forecast: Topic, basel: Basel, scoring: Scoring, legal: Legal };
+const { id, lang } = Astro.props;
+const View = views[id];
+---
+
+<View id={id} lang={lang} />

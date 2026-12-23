@@ -1,0 +1,16 @@
+---
+import ProjectPage from '../components/ProjectPage.astro';
+import { content } from '../data/content.js';
+const { lang } = Astro.props;
+const p = content[lang].scoring;
+---
+
+<ProjectPage lang={lang} id="scoring">
+  <section>
+    <h2>{p.policyTitle}</h2>
+    <table class="policy">
+      <thead><tr>{p.policyCols.map((x) => <th scope="col">{x}</th>)}</tr></thead>
+      <tbody>{p.policy.map(([a, b, d]) => <tr><th scope="row">{a}</th><td>{b}</td><td>{d}</td></tr>)}</tbody>
+    </table>
+  </section>
+</ProjectPage>

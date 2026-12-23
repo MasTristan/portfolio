@@ -1,0 +1,72 @@
+---
+// Le résultat affiché est calculé à la construction du site par le moteur du diagnostic.
+import { content } from '../data/content.js';
+import { href } from '../data/routes.js';
+import { parseDelimited } from '../lib/parse.js';
+import { analyse, guessMapping, splitHeader } from '../lib/margin.js';
+import { barScale, euros } from '../lib/format.js';
+
+const { lang } = Astro.props;
+const c = content[lang];
+const t = c.hero;
+const { headers, rows } = splitHeader(parseDelimited(c.sample));
+const result = analyse(rows, guessMapping(headers, rows));
+const [rawHead, ...rawRows] = c.sample.split('\n');
+const eur = euros(c.locale);
+const ok = result.detail.filter((d) => d.status === 'ok');
+const bar = barScale(ok.map((d) => d.margin));
+const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+---
+
+<div class="scrub-block">
+  <div class="scrub-legend" aria-hidden="true"><span>{t.raw}</span><span>{t.clean}</span></div>
+  <div class="scrub" data-scrub>
+    <div class="raw" aria-hidden="true">{[rawHead, ...rawRows].map((r) => <span>{r}</span>)}</div>
+    <div class="clean">
+      <table>
+        <caption class="sr">{t.clean}</caption>
+        <thead><tr><th scope="col">{t.cols[0]}</th><th scope="col" class="num rev">{t.cols[1]}</th><th aria-hidden="true"></th><th scope="col" class="num">{t.cols[2]}</th></tr></thead>
+        <tbody>
+          {result.detail.map((d) => (
+            <tr class={d.status}>
+              <th scope="row">{d.status === 'duplicate' ? sentence(d.label) : d.label}</th>
+              <td class="num rev">{d.status === 'ok' && eur(d.revenue)}</td>
+              {d.status === 'ok' ? (
+                <><td class="track"><i class:list={['bar', { neg: d.margin < 0 }]} style={bar(d.margin)}></i></td><td class="num">{eur(d.margin)}</td></>
+              ) : <td class="note" colspan="2">{t.status[d.status]}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <input type="range" min="0" max="100" value="46" aria-label={t.slider} />
+    <span class="handle" aria-hidden="true"></span>
+  </div>
+  <div class="verdict">
+    <p>{t.verdict(result.losers.length, eur(-result.loss))}</p>
+    <p class="aside">{t.hint} <a href={`${href('diagnostic', lang)}#${lang === 'fr' ? 'exemple' : 'example'}`}>{t.more}</a></p>
+  </div>
+</div>
+
+<script>
+  const scrub = document.querySelector<HTMLElement>('[data-scrub]')!;
+  const input = scrub.querySelector('input')!;
+  const set = (v: number) => scrub.style.setProperty('--x', `${v}%`);
+  let touched = false;
+  input.addEventListener('input', () => { touched = true; set(input.valueAsNumber); });
+  set(input.valueAsNumber);
+
+  // Un seul mouvement à l'arrivée : l'export devient un résultat.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const from = 100, to = 46, length = 1500;
+    set(from);
+    const start = performance.now() + 350;
+    const step = (now: number) => {
+      if (touched) return;
+      const p = Math.min(1, Math.max(0, (now - start) / length));
+      set(from + (to - from) * (1 - (1 - p) ** 4));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+</script>

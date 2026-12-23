@@ -1,0 +1,7 @@
+---
+const { id, label } = Astro.props;
+---
+<canvas class="art" data-art={id} role="img" aria-label={label}></canvas>
+<script>
+  import '../scene/art.js';
+</script>
