@@ -1,8 +1,9 @@
 // Scène unique du site : les mêmes cellules, du désordre de la nuit au soleil levé.
 // Chaque section marquée data-scene="n" demande une forme ; le défilement passe de l'une à l'autre.
 import { Camera, Geometry, Mesh, Program, Renderer, Transform } from 'ogl';
-import { bars, buildShapes, chamferedCube } from './shapes.js';
-import { cellFragment, cellVertex, skyFragment, skyVertex } from './shaders.js';
+import { cinema, plainCube } from './cinema.js';
+import { applicants, bars, buildShapes, chamferedCube, portfolio } from './shapes.js';
+import { castFragment, castVertex, cellFragment, cellVertex, floorFragment, floorVertex, skyFragment, skyVertex } from './shaders.js';
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
@@ -21,20 +22,36 @@ const HOURS = [
 const WIDE = [[1.4, 0.47, 0.34], [1.4, 0.56, 0.04], [1.62, 0.47, 0.06], [1.5, 0.52, 0.04], [1.4, 0.47, 0.04], [1.4, 0.47, 0.04]];
 const TALL = [[2.1, 0, 0.52], [1.75, 0, 0.42], [2.9, 0, 0.42], [2.7, 0, 0.46], [2.2, 0, 0.5], [2.5, 0, 0.5]];
 
+// Profondeur de champ par forme : généreuse sur le nuage et le soleil, discrète sur les données.
+const LENS = [0.95, 0.75, 0.3, 0.6, 0.3, 0.7];
+// Force du halo : franche sur le soleil, retenue là où des couleurs portent un sens.
+const HALO = [0.7, 0.6, 0.25, 0.35, 0.2, 0.9];
+
+// Ouverture propre à chaque page projet, à la place du nuage de l'accueil.
+const KINDS = {
+  basel: { kind: 1, eye: [-3.0, 5.2, 12.2], look: [0, 0.1, 0], wide: [1.42, 0.42, 0.2], tall: [2.5, 0, 0.52], lens: 0.35, knob: [0, 0], tint: ['#ffd49a', '#5cc3cc', '#e9f6f8', '#ff5a36', '#ff9d6b'] },
+  scoring: { kind: 2, eye: [-2.2, 1.6, 13], look: [0, 0, 0], wide: [1.38, 0.55, 0.28], tall: [2.3, 0, 0.5], lens: 0.6, knob: [0.14, 0.365], tint: ['#5cc3cc', '#ffcf8f', '#ff5a36', '#ffffff', '#ffffff'] },
+};
+
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const ease = (t) => t * t * (3 - 2 * t);
 
-export function start(canvas, values) {
+export function start(canvas, values, project) {
+  const opening = KINDS[project?.id];
+  const hours = opening ? [{ ...HOURS[0], eye: opening.eye, look: opening.look }, ...HOURS.slice(1)] : HOURS;
+  const lenses = opening ? [opening.lens, ...LENS.slice(1)] : LENS;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const phone = Math.min(innerWidth, innerHeight) < 600;
-  const count = phone ? 2600 : 6400;
+  const count = phone ? (opening?.kind === 1 ? 4820 : 2600) : 6400;
   let dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 1.75);
 
-  const renderer = new Renderer({ canvas, antialias: true, dpr, powerPreference: 'high-performance' });
+  const renderer = new Renderer({ canvas, antialias: false, dpr, powerPreference: 'high-performance' });
   const { gl } = renderer;
   if (!renderer.isWebgl2) throw new Error('webgl2');
-  const camera = new Camera(gl, { fov: 34, near: 0.5, far: 60 });
+  const camera = new Camera(gl, { fov: 34, near: 4, far: 70 });
   const scene = new Transform();
+  const casters = new Transform();
+  const film = cinema(renderer, { phone });
 
   const shared = Object.fromEntries(['uTop', 'uMid', 'uLow', 'uGlow'].map((k) => [k, { value: [0, 0, 0] }]));
   const time = { value: 0 };
@@ -43,23 +60,36 @@ export function start(canvas, values) {
   skyMesh.renderOrder = -1;
   skyMesh.setParent(scene);
 
-  const { shapes, flags, seeds } = buildShapes(count, values);
+  const { shapes, flags, seeds, tags } = buildShapes(count, values);
+  if (opening?.kind === 1) portfolio(shapes[0], tags, project.data);
+  if (opening?.kind === 2) applicants(shapes[0], tags, project.data);
   const cube = chamferedCube();
   const per = (data) => ({ instanced: 1, size: 4, data });
-  const geometry = new Geometry(gl, {
-    position: { size: 3, data: cube.position }, normal: { size: 3, data: cube.normal },
-    ...Object.fromEntries(shapes.map((s, i) => [`a${i}`, per(s)])), flags: per(flags), seed: per(seeds),
-  });
+  const cellData = { ...Object.fromEntries(shapes.map((s, i) => [`a${i}`, per(s)])), flags: per(flags), seed: per(seeds), tag: per(tags) };
+  const geometry = new Geometry(gl, { position: { size: 3, data: cube.position }, normal: { size: 3, data: cube.normal }, ...cellData });
+  // Mêmes cellules, même mémoire : seul le modèle du cube est allégé pour les ombres.
+  const castGeometry = new Geometry(gl, { position: { size: 3, data: plainCube() }, ...geometry.attributes });
   const cells = new Program(gl, {
     vertex: cellVertex, fragment: cellFragment,
     uniforms: {
       ...shared, uTime: time, uState: { value: 0 }, uMotion: { value: calm.matches ? 0 : 1 }, uShift: { value: [0, 0] }, uReach: { value: 1 }, uQuiet: { value: 0 }, uLift: { value: 0 }, uTitle: { value: [0, 1] }, uMouse: { value: [0, 0, 0] },
       uBase: { value: HOURS.map((h) => h.base) }, uAccent: { value: HOURS.map((h) => h.accent) },
       uLight: { value: [0, 0, 0] }, uEye: { value: [0, 0, 0] },
+      uKind: { value: opening?.kind ?? 0 }, uKnob: { value: [...(opening?.knob ?? [0, 0])] }, uTint: { value: (opening?.tint ?? Array(5).fill('#ffffff')).map(rgb) },
+      uCast: { value: 0 }, uCameraView: { value: camera.projectionViewMatrix }, ...film.shade,
     },
   });
+  // Les réglages sont partagés ; les matrices de caméra et l'indicateur de passe, non.
+  const { uShadowMap, uShadowOn, ...castUniforms } = cells.uniforms;
+  const cast = new Program(gl, { vertex: castVertex, fragment: castFragment, cullFace: null, uniforms: { ...castUniforms, uCast: { value: 1 } } });
+  new Mesh(gl, { geometry: castGeometry, program: cast, frustumCulled: false }).setParent(casters);
   new Mesh(gl, { geometry, program: cells, frustumCulled: false }).setParent(scene);
   const u = cells.uniforms;
+  const floor = opening?.kind === 1 && new Mesh(gl, {
+    geometry: new Geometry(gl, { position: { size: 2, data: new Float32Array([-1, -1, 1, 1, 1, -1, -1, -1, -1, 1, 1, 1]) } }), frustumCulled: false,
+    program: new Program(gl, { vertex: floorVertex, fragment: floorFragment, transparent: true, depthWrite: false, cullFace: null, uniforms: { uCameraView: u.uCameraView, uLight: u.uLight, uShift: u.uShift, uFloor: { value: -2 }, uDark: { value: 0.8 }, ...film.shade } }),
+  });
+  if (floor) floor.setParent(scene);
 
   const root = document.documentElement;
   const sections = [...document.querySelectorAll('[data-scene]')];
@@ -70,6 +100,8 @@ export function start(canvas, values) {
   let target = 0;
   let lift = 0;
   let state = null;
+  let knob = [...u.uKnob.value];
+  let dirty = false;
   let fixed = null; // forme imposée par une page, sans tenir compte du défilement
   const pointer = { x: 0, y: 0, force: 0, tx: 0, ty: 0, tf: 0 };
 
@@ -78,11 +110,13 @@ export function start(canvas, values) {
     renderer.dpr = dpr;
     renderer.setSize(w, h);
     canvas.style.width = canvas.style.height = '';
+    film.resize(gl.canvas.width, gl.canvas.height);
     camera.perspective({ aspect: w / h });
     sky.uniforms.uAspect.value = w / h;
     const wide = w / h > 1.45;
     framing = fixed !== null ? WIDE.map(() => wide ? [1.3, 0.28, -0.12] : [3.2, 0, 0.02]) : wide ? WIDE : TALL.map(([d, ...at]) => [d * Math.min(1, Math.max(0.66, 0.62 / (w / h) + 0.2)), ...at]);
-    quiet = fixed === null ? 1 : 0;
+    if (opening && fixed === null) framing = [wide ? opening.wide : [opening.tall[0] * Math.min(1, Math.max(0.66, 0.62 / (w / h) + 0.2)), ...opening.tall.slice(1)], ...framing.slice(1)];
+    quiet = fixed === null && !opening ? 1 : 0;
     const title = document.querySelector('[data-scene="0"] h1');
     const top = title ? 1 - (2 * (title.getBoundingClientRect().top + scrollY)) / h : 0;
     u.uTitle.value = [top, wide ? 1 : 0];
@@ -117,7 +151,7 @@ export function start(canvas, values) {
   const draw = () => {
     const i = Math.min(4, Math.floor(state));
     const f = state - i;
-    const [a, b] = [HOURS[i], HOURS[i + 1]];
+    const [a, b] = [hours[i], hours[i + 1]];
     for (const [k, key] of [['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uGlow', 'glow']]) shared[k].value = mix(a[key], b[key], f);
     const sun = mix(a.sun, b.sun, f);
     if (fixed !== null) sun[0] = 0.7;
@@ -131,10 +165,17 @@ export function start(canvas, values) {
     u.uQuiet.value = quiet * Math.min(1, Math.max(0, 1.6 - state * 1.9));
     const eye = mix(a.eye, b.eye, f);
     camera.position.set(...[eye[0] + pointer.x * 0.7, eye[1] + pointer.y * 0.45, eye[2]].map((v) => v * camera.distance));
-    camera.lookAt(mix(a.look, b.look, f));
+    const look = mix(a.look, b.look, f);
+    camera.lookAt(look);
+    camera.updateMatrixWorld(); // la passe d'ombre lit ce cadrage
     u.uEye.value = [...camera.position];
     u.uMouse.value = [(pointer.x - u.uShift.value[0]) * 6.4 * camera.distance, (pointer.y - u.uShift.value[1]) * 4 * camera.distance, pointer.force];
-    renderer.render({ scene, camera });
+    if (floor) floor.visible = state < 0.05;
+    film.render({
+      scene, casters, camera, light: u.uLight.value, reach: 8.5,
+      focus: Math.hypot(...eye.map((v, k) => v * distance - look[k])), aperture: lenses[i] + (lenses[i + 1] - lenses[i]) * f,
+      bloom: opening && i === 0 ? 0.35 : HALO[i] + (HALO[i + 1] - HALO[i]) * f,
+    });
   };
 
   let last = 0;
@@ -148,7 +189,9 @@ export function start(canvas, values) {
     last = now;
     if (!visible || document.hidden) return;
     if (calm.matches) {
-      if (state === target && lift === drawn) return;
+      if (state === target && lift === drawn && !dirty) return;
+      dirty = false;
+      u.uKnob.value = [...knob];
       state = target;
       drawn = lift;
       return draw();
@@ -159,7 +202,9 @@ export function start(canvas, values) {
       if (frames > 90 && slow > 30) {
         frames = slow = 0;
         if (dpr > 1) { dpr = 1; measure(); }
-        else if (geometry.instancedCount > 1500) geometry.setInstancedCount(Math.round(geometry.instancedCount * 0.6));
+        else if (film.lens) film.lens = false;
+        else if (film.shadows) film.shadows = false;
+        else if (!opening && geometry.instancedCount > 1500) geometry.setInstancedCount(Math.round(geometry.instancedCount * 0.6));
       }
     }
     time.value += dt;
@@ -168,6 +213,7 @@ export function start(canvas, values) {
     pointer.x += (pointer.tx - pointer.x) * k * 0.6;
     pointer.y += (pointer.ty - pointer.y) * k * 0.6;
     pointer.force += (pointer.tf - pointer.force) * k;
+    u.uKnob.value = mix(u.uKnob.value, knob, k * 0.8);
     draw();
   };
 
@@ -191,6 +237,8 @@ export function start(canvas, values) {
   requestAnimationFrame(loop);
 
   return {
+    /** Réglage d'une page projet : mesure affichée (Bâle) ou seuils de décision (scoring). */
+    set(values) { knob = [...values]; dirty = true; },
     /** Montre des valeurs réelles : les cellules se rangent en barres dans l'élément donné. */
     show(host, list) {
       if (canvas.parentElement !== host) host.prepend(canvas);

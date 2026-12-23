@@ -4,16 +4,21 @@ const canvas = document.querySelector('.stage');
 
 window.stage = import('./scene.js')
   .then(({ start }) => {
-    const scene = start(canvas, JSON.parse(canvas.dataset.values));
+    const scene = start(canvas, JSON.parse(canvas.dataset.values), JSON.parse(document.querySelector('[data-project]')?.dataset.project ?? 'null'));
     root.classList.add('gl');
     return {
+      set: scene.set,
       show(host, values) {
         root.classList.remove('gl'); // l'en-tête reprend son dégradé CSS
         scene.show(host, values);
       },
     };
   })
-  .catch(() => { canvas.remove(); return null; }); // sans WebGL 2, les dégradés CSS suffisent
+  .catch((error) => {
+    if (error.message !== 'webgl2') console.warn(error);
+    canvas.remove(); // sans WebGL 2, les dégradés CSS suffisent
+    return null;
+  });
 
 // L'en-tête prend la teinte de la section qu'il survole.
 const zones = [...document.querySelectorAll('[data-tone]')];
@@ -26,7 +31,7 @@ addEventListener('scroll', tint, { passive: true });
 addEventListener('resize', tint);
 tint();
 
-const targets = document.querySelectorAll('.day :is(h2, .proofs li, .questions > div, .job, .bands li, .margins, .segments, .scrub-block, .panel, .steps li, .figures > div, .art-frame), .chapter-text, .brief h2, .brief-grid');
+const targets = document.querySelectorAll('.day :is(h2, .proofs li, .questions > div, .job, .bands li, .margins, .segments, .scrub-block, .panel, .steps li, .figures > div), .chapter-text, .brief h2, .brief-grid');
 if ('IntersectionObserver' in window) {
   root.classList.add('reveal');
   const seen = new IntersectionObserver((entries) => {

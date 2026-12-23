@@ -15,12 +15,14 @@ const [rawHead, ...rawRows] = c.sample.split('\n');
 const eur = euros(c.locale);
 const ok = result.detail.filter((d) => d.status === 'ok');
 const bar = barScale(ok.map((d) => d.margin));
+const solid = result.detail.map((d, i) => ({ raw: rawRows[i], name: d.label, kept: d.status === 'ok', margin: d.margin ?? 0, text: d.status === 'ok' ? eur(d.margin) : t.status[d.status] }));
 const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 ---
 
 <div class="scrub-block">
   <div class="scrub-legend" aria-hidden="true"><span>{t.raw}</span><span>{t.clean}</span></div>
-  <div class="scrub" data-scrub>
+  <div class="scrub" data-scrub data-rows={JSON.stringify(solid)}>
+    <div class="sheet" aria-hidden="true"></div>
     <div class="raw" aria-hidden="true">{[rawHead, ...rawRows].map((r) => <span>{r}</span>)}</div>
     <div class="clean">
       <table>
@@ -41,6 +43,7 @@ const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
     </div>
     <input type="range" min="0" max="100" value="46" aria-label={t.slider} />
     <span class="handle" aria-hidden="true"></span>
+    <div class="rail" aria-hidden="true"><span>{t.raw}</span><b></b><span>{t.clean}</span></div>
   </div>
   <div class="verdict">
     <p>{t.verdict(result.losers.length, eur(-result.loss))}</p>
@@ -51,22 +54,48 @@ const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 <script>
   const scrub = document.querySelector<HTMLElement>('[data-scrub]')!;
   const input = scrub.querySelector('input')!;
-  const set = (v: number) => scrub.style.setProperty('--x', `${v}%`);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let sheet: any = null;
   let touched = false;
+  const set = (v: number) => { scrub.style.setProperty('--x', `${v}%`); sheet?.set(v / 100); };
   input.addEventListener('input', () => { touched = true; set(input.valueAsNumber); });
-  set(input.valueAsNumber);
 
-  // Un seul mouvement à l'arrivée : l'export devient un résultat.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const from = 100, to = 46, length = 1500;
+  // Un seul mouvement, à l'arrivée du visiteur : l'export devient un résultat.
+  const play = (from: number, to: number, length: number, curve: (p: number) => number) => {
+    const start = performance.now() + 500;
     set(from);
-    const start = performance.now() + 350;
     const step = (now: number) => {
       if (touched) return;
       const p = Math.min(1, Math.max(0, (now - start) / length));
-      set(from + (to - from) * (1 - (1 - p) ** 4));
+      const v = from + (to - from) * curve(p);
+      input.value = String(v);
+      set(v);
       if (p < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-  }
+  };
+  set(input.valueAsNumber);
+
+  // La scène ne se charge qu'à l'approche de la section.
+  const near = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting) return;
+    near.disconnect();
+    try {
+      const { start } = await import('../scene/sheet.js');
+      scrub.classList.add('solid');
+      sheet = start(scrub.querySelector('.sheet')!, JSON.parse(scrub.dataset.rows!));
+      input.step = '0.1';
+      if (!touched) { input.value = still ? '100' : '0'; }
+    } catch { scrub.classList.remove('solid'); sheet = null; }
+    set(input.valueAsNumber);
+    if (still) return;
+    new IntersectionObserver(([seen], me) => {
+      if (!seen.isIntersecting) return;
+      me.disconnect();
+      if (touched) return;
+      if (sheet) play(0, 100, 6500, (p) => p * p * (3 - 2 * p));
+      else play(100, 46, 1500, (p) => 1 - (1 - p) ** 4);
+    }, { threshold: 0.45 }).observe(scrub);
+  }, { rootMargin: '900px 0px' });
+  near.observe(scrub);
 </script>

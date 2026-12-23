@@ -262,6 +262,7 @@ export default {
     degree: ['Engineering degree', 'Télécom Saint-Étienne.'],
   },
   basel: {
+    tool: { legend: 'Amount shown', total: 'Total, €M', note: 'One cube per contract. Volume is proportional to the amount shown.' },
     title: 'Basel III calculation engine',
     lead: 'Turning a raw portfolio into a capital requirement, with no opaque spreadsheet in between.',
     figures: [['4,820', 'contracts computed'], ['€755.7m', 'of exposure'], ['€57.9m', 'of required capital']],
@@ -279,6 +280,7 @@ export default {
     limits: ['The portfolio is synthetic.', 'The code includes a weight reduced to 50% for very well covered vehicles. It is a demonstration rule, not an article of the regulation.', 'PD and LGD are computed for monitoring. They do not enter risk-weighted assets under the standardised approach.'],
   },
   scoring: {
+    tool: { approve: 'Automatic approval below', decline: 'Automatic decline from', cols: ['Decision', 'Files', 'Actual defaults'], unit: 'actually defaulted', outcomes: ['Approve', 'Review', 'Decline'], note: '1,000 files from the test set, never seen by the model. Move the thresholds: each cube is one file.' },
     title: 'Explainable credit scoring',
     lead: 'A useful credit score says why, and recognises when it does not know.',
     figures: [['0.781', 'AUC on 6,000 unseen cases'], ['0.010', 'calibration error (ECE)'], ['54', 'automated tests']],

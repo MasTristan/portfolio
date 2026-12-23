@@ -1,11 +1,25 @@
 ---
 import ProjectPage from '../components/ProjectPage.astro';
 import { content } from '../data/content.js';
+import { outcomes, scores } from '../data/scores.js';
+import { percent } from '../lib/format.js';
 const { lang } = Astro.props;
 const p = content[lang].scoring;
+const pct = percent(content[lang].locale);
+const start = outcomes(0.14, 0.365);
 ---
 
-<ProjectPage lang={lang} id="scoring">
+<ProjectPage lang={lang} id="scoring" scene={scores.map(({ pd }) => ({ pd }))}>
+  <form class="hero-tool policy-tool" slot="tool" data-policy data-locale={content[lang].locale}>
+    <div>{[['approve', 14], ['decline', 36.5]].map(([name, value]) => (
+      <label class="dial"><span>{p.tool[name]} <output data-value={name}>{pct(value / 100)}</output></span><input type="range" name={name} min="1" max="80" step="0.5" value={value} /></label>
+    ))}</div>
+    <table>
+      <thead><tr>{p.tool.cols.map((x) => <th scope="col">{x}</th>)}</tr></thead>
+      <tbody>{p.tool.outcomes.map((name, i) => <tr data-row><th scope="row"><i class={`dot way${i}`}></i>{name}</th><td>{start[i].count}</td><td data-unit={p.tool.unit}>{pct(start[i].rate)}</td></tr>)}</tbody>
+    </table>
+    <p>{p.tool.note}</p>
+  </form>
   <section>
     <h2>{p.policyTitle}</h2>
     <table class="policy">
@@ -14,3 +28,31 @@ const p = content[lang].scoring;
     </table>
   </section>
 </ProjectPage>
+<script>
+  import { outcomes } from '../data/scores.js';
+  import { percent } from '../lib/format.js';
+  const form = document.querySelector<HTMLFormElement>('[data-policy]')!;
+  const [approve, decline] = ['approve', 'decline'].map((n) => form.elements.namedItem(n) as HTMLInputElement);
+  const pct = percent(form.dataset.locale);
+  const show = (e?: Event) => {
+    // Un seuil pousse l'autre : le refus ne commence jamais avant la fin de l'accord.
+    if (approve.valueAsNumber > decline.valueAsNumber) {
+      if (e?.target === approve) decline.value = approve.value;
+      else approve.value = decline.value;
+    }
+    const at = [approve.valueAsNumber / 100, decline.valueAsNumber / 100];
+    for (const input of [approve, decline]) {
+      const text = pct(input.valueAsNumber / 100);
+      input.setAttribute('aria-valuetext', text);
+      form.querySelector(`[data-value=${input.name}]`)!.textContent = text;
+    }
+    outcomes(at[0], at[1]).forEach((o, i) => {
+      const [count, rate] = form.querySelectorAll('[data-row]')[i].querySelectorAll('td');
+      count.textContent = String(o.count);
+      rate.textContent = pct(o.rate);
+    });
+    (window as any).stage.then((s: any) => s?.set(at));
+  };
+  form.addEventListener('input', show);
+  show();
+</script>

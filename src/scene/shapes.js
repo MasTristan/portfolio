@@ -42,6 +42,36 @@ export function bars(out, flags, count, values) {
   }
 }
 
+/** Bâle III : un cube par contrat, cinq piles dont le volume est proportionnel à l'exposition. */
+export function portfolio(shape, tags, segments) {
+  const plan = { corporate: [10, 0], smeRetail: [13, 1], retail: [15, 2], defaulted: [6, 3], smeCorp: [3, 4] };
+  const place = [[-2.9, -0.4], [0.75, -0.9], [3.5, -0.6], [0.3, 1.9], [2.3, 2.0]];
+  let i = 0;
+  shape.fill(0);
+  for (const s of segments) {
+    const [side, index] = plan[s.id];
+    const size = Math.cbrt(s.ead / s.contracts) * 0.2; // demi-arête : le volume suit le montant moyen
+    const pitch = size * 2.06;
+    for (let k = 0; k < s.contracts; k++, i++) {
+      const [x, z, y] = [k % side, Math.floor(k / side) % side, Math.floor(k / (side * side))];
+      shape.set([place[index][0] + (x - (side - 1) / 2) * pitch, -2 + (y + 0.5) * pitch, place[index][1] + (z - (side - 1) / 2) * pitch, size], i * 4);
+      tags.set([index, s.weight, 0, 0], i * 4);
+    }
+  }
+}
+
+/** Scoring : un cube par dossier, sa probabilité de défaut décide de sa voie. */
+export function applicants(shape, tags, scores) {
+  const rnd = random(11);
+  shape.fill(0);
+  scores.forEach((s, i) => {
+    const a = rnd() * TAU;
+    const r = Math.sqrt(rnd());
+    shape.set([0, Math.cos(a) * r * 2.3, Math.sin(a) * r * 2, 0.07 + rnd() * 0.035], i * 4);
+    tags.set([s.pd, (i * 0.618034) % 1, 0.045, 0], i * 4);
+  });
+}
+
 export function buildShapes(count, values) {
   const rnd = random(7);
   const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) / 1.1;
@@ -93,7 +123,7 @@ export function buildShapes(count, values) {
     flags[at + 3] = rnd() < 0.09 ? 1 : 0;
   }
   bars(shapes[2], flags, count, values);
-  return { shapes, flags, seeds };
+  return { shapes, flags, seeds, tags: new Float32Array(count * 4) };
 }
 
 /** Cube aux arêtes biseautées : ce sont les biseaux qui accrochent la lumière. */

@@ -1,27 +1,28 @@
 ---
 import Base from '../layouts/Base.astro';
 import Words from './Words.astro';
-import Art from './Art.astro';
 import { content } from '../data/content.js';
 import { profile } from '../data/profile.js';
-const { lang, id } = Astro.props;
+const { lang, id, scene } = Astro.props;
 const c = content[lang];
 const p = c[id];
 const l = c.projectLinks;
 ---
 
 <Base lang={lang} id={id} topic={id === 'basel' ? 'risk' : 'other'}>
-  <div class="page-head project-head" data-scene="0" data-tone="light"><div class="wrap">
+  <div class="page-head project-head" data-scene="0" data-tone="light" data-project={JSON.stringify({ id, data: scene })}><div class="wrap">
     <h1><Words text={p.title} /></h1>
+    <div class="project-text">
     <p class="lead">{p.lead}</p>
     <div class="actions">
       <a class="button" href={profile[`${id}Demo`]}>{l.demo}</a>
       <a class="link" href={profile[`${id}Repo`]}>{l.code}</a>
     </div>
     <p class="muted">{l.wake}</p>
+    </div>
+    <slot name="tool" />
   </div></div>
   <div class="day"><div class="wrap project-page">
-    <div class="art-frame"><Art id={id} label={p.title} /></div>
     <dl class="figures">{p.figures.map(([n, label]) => <div><dt>{label}</dt><dd>{n}</dd></div>)}</dl>
     <section><h2>{p.problemTitle}</h2><p class="prose">{p.problem}</p></section>
     <slot />

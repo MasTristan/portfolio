@@ -262,6 +262,7 @@ export default {
     degree: ['Diplôme d’ingénieur', 'Télécom Saint-Étienne.'],
   },
   basel: {
+    tool: { legend: 'Montant affiché', total: 'Total, M€', note: 'Un cube par contrat. Le volume est proportionnel au montant affiché.' },
     title: 'Moteur de calcul Bâle III',
     lead: 'Transformer un portefeuille brut en exigence de fonds propres, sans tableur opaque au milieu.',
     figures: [['4 820', 'contrats calculés'], ['755,7 M€', "d'exposition"], ['57,9 M€', 'de fonds propres exigés']],
@@ -279,6 +280,7 @@ export default {
     limits: ['Le portefeuille est synthétique.', 'Une pondération réduite à 50 % existe dans le code pour les véhicules très bien couverts. C’est une règle de démonstration, pas un article du règlement.', 'PD et LGD sont calculées pour le suivi. Elles n’entrent pas dans les actifs pondérés en approche standard.'],
   },
   scoring: {
+    tool: { approve: 'Accord automatique sous', decline: 'Refus automatique dès', cols: ['Décision', 'Dossiers', 'Défauts réels'], unit: 'de défauts réels', outcomes: ['Accord', 'Examen', 'Refus'], note: '1 000 dossiers du jeu de test, jamais vus par le modèle. Déplacez les seuils : chaque cube est un dossier.' },
     title: 'Scoring crédit explicable',
     lead: 'Un score de crédit utile dit pourquoi, et sait reconnaître quand il ne sait pas.',
     figures: [['0,781', 'AUC sur 6 000 dossiers jamais vus'], ['0,010', "d'erreur de calibration (ECE)"], ['54', 'tests automatisés']],

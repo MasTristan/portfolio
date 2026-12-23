@@ -6,6 +6,7 @@ import { euros, percent } from '../lib/format.js';
 const { lang } = Astro.props;
 const c = content[lang];
 const p = c.basel;
+const total = (key) => baselSegments.reduce((n, s) => n + s[key], 0);
 const max = Math.max(...baselSegments.map((s) => s.ead));
 const num = new Intl.NumberFormat(c.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const int = new Intl.NumberFormat(c.locale);
@@ -13,7 +14,19 @@ const pct = percent(c.locale);
 const eur = euros(c.locale);
 ---
 
-<ProjectPage lang={lang} id="basel">
+<ProjectPage lang={lang} id="basel" scene={baselSegments.map(({ id, contracts, ead, weight }) => ({ id, contracts, ead, weight }))}>
+  <form class="hero-tool" slot="tool" data-measure>
+    <fieldset class="switch">
+      <legend class="sr">{p.tool.legend}</legend>
+      {[p.ead, p.rwa].map((name, i) => <label><input type="radio" name="measure" value={i} checked={i === 0} /><span>{name}</span></label>)}
+    </fieldset>
+    <table>
+      <caption class="sr">{p.chartTitle}</caption>
+      <tbody>{baselSegments.map((s) => <tr><th scope="row"><i class={`dot ${s.id}`}></i>{p.segments[s.id]}</th><td data-pair={`${num.format(s.ead)}|${num.format(s.rwa)}`}>{num.format(s.ead)}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row">{p.tool.total}</th><td data-pair={`${num.format(total('ead'))}|${num.format(total('rwa'))}`}>{num.format(total('ead'))}</td></tr></tfoot>
+    </table>
+    <p>{p.tool.note}</p>
+  </form>
   <section>
     <h2>{p.chartTitle}</h2>
     <p class="key"><i class="swatch"></i>{p.ead}<i class="swatch alt"></i>{p.rwa}</p>
@@ -40,6 +53,14 @@ const eur = euros(c.locale);
   </section>
 </ProjectPage>
 <script>
+  const measure = document.querySelector<HTMLFormElement>('[data-measure]')!;
+  const show = () => {
+    const at = Number(new FormData(measure).get('measure'));
+    measure.querySelectorAll<HTMLElement>('[data-pair]').forEach((td) => { td.textContent = td.dataset.pair!.split('|')[at]; });
+    (window as any).stage.then((s: any) => s?.set([at, 0]));
+  };
+  measure.addEventListener('change', show);
+  show();
   import { loadContent } from '../lib/client.js';
   import { euros, percent } from '../lib/format.js';
   const form = document.querySelector<HTMLFormElement>('[data-calc]')!;
