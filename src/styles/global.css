@@ -167,7 +167,7 @@ html:not(.gl) [data-scene] { background: var(--sky); }
 
 /* Même contenu en 3D quand le navigateur le permet ; le tableau reste lu par les lecteurs d'écran. */
 .sheet { display: none; }
-.scrub.solid { height: clamp(34rem, 58vw, 50rem); background: var(--night); }
+.scrub.solid { height: clamp(31rem, min(58vw, 100svh - 8.5rem), 50rem); background: var(--night); }
 .solid .sheet { display: block; position: absolute; inset: 0; }
 .solid .sheet canvas { display: block; width: 100%; height: 100%; }
 .solid :is(.raw, .handle) { display: none; }
